@@ -17,7 +17,7 @@
   <a id="back" href="#">Back without scanning</a>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
 <script>
-  const APP_URL = 'PASTE_YOUR_WEB_APP_EXEC_URL';
+  const APP_URL = 'https://script.google.com/macros/s/AKfycbyj0nfSIYLH-nHCC9ptWXP1_W4aBnPY7-pO5ltPRGIXdLljI418EcDdRg4NpzHqnpBg/exec';
   const dir = new URLSearchParams(location.search).get('dir') === 'OUT' ? 'OUT' : 'IN';
   const msg = document.getElementById('msg');
   document.getElementById('back').href = APP_URL + '?dir=' + dir;
