@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3DMania Scanner</title>
+<style>
+  body{margin:0;background:#101828;color:#fff;font-family:system-ui,sans-serif;text-align:center;padding:16px}
+  #reader{max-width:480px;margin:0 auto}
+  a{color:#fff;display:inline-block;margin-top:16px}
+</style>
+</head>
+<body>
+  <h2>Scan QR or barcode</h2>
+  <div id="reader"></div>
+  <p id="msg">Starting camera...</p>
+  <a id="back" href="#">Back without scanning</a>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<script>
+  const APP_URL = 'PASTE_YOUR_WEB_APP_EXEC_URL';
+  const dir = new URLSearchParams(location.search).get('dir') === 'OUT' ? 'OUT' : 'IN';
+  const msg = document.getElementById('msg');
+  document.getElementById('back').href = APP_URL + '?dir=' + dir;
+  const scanner = new Html5Qrcode('reader');
+  let done = false;
+  scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 260, height: 180 } }, code => {
+    if (done) return;
+    done = true;
+    msg.textContent = 'Found ' + code;
+    location.href = APP_URL + '?dir=' + dir + '&code=' + encodeURIComponent(code);
+  }).then(() => msg.textContent = 'Point the camera at the label.')
+    .catch(() => msg.textContent = 'Camera unavailable. Allow camera access, then reload.');
+</script>
+</body>
+</html>
