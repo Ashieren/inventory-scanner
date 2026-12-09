@@ -2,34 +2,327 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>3DMania Scanner</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101828">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>3DMania Inventory</title>
 <style>
-  body{margin:0;background:#101828;color:#fff;font-family:system-ui,sans-serif;text-align:center;padding:16px}
-  #reader{max-width:480px;margin:0 auto}
-  a{color:#fff;display:inline-block;margin-top:16px}
+  :root{--ink:#101828;--mute:#667085;--line:#e4e7ec;--in:#067647;--out:#c4320a;--accent:#067647;
+    --ok:#067647;--low:#b54708;--empty:#b42318;--excess:#1d4ed8}
+  *{box-sizing:border-box}
+  body{margin:0;background:#f2f4f7;color:var(--ink);font-family:system-ui,-apple-system,sans-serif;
+    padding-bottom:calc(70px + env(safe-area-inset-bottom))}
+  body.out{--accent:var(--out)}
+  header{background:#101828;color:#fff;padding:14px 16px;padding-top:calc(14px + env(safe-area-inset-top));text-align:center}
+  header b{display:block;font-size:19px}
+  header span{font-size:13px;opacity:.75}
+  main{max-width:520px;margin:0 auto;padding:12px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+  input,select,button{font:inherit;font-size:16px;width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink)}
+  button{font-weight:600;cursor:pointer}
+  label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+  .row{display:flex;gap:8px}
+  .row>*{flex:1}
+  .dark{background:#101828;color:#fff;border-color:#101828}
+  #in.on{background:var(--in);border-color:var(--in);color:#fff}
+  #out.on{background:var(--out);border-color:var(--out);color:#fff}
+  #reader{margin-top:10px;border-radius:10px;overflow:hidden}
+  #reader:empty{display:none}
+  #found{display:none}
+  #found h2{margin:0;font-size:20px}
+  .sub{color:var(--mute);font-size:14px;margin:2px 0 10px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{width:auto;flex:1 1 calc(50% - 8px);text-align:left;padding:10px;border-width:2px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .chip small{font-size:12px;font-weight:600}
+  .chip b{font-size:18px}
+  .chip.sel{border-color:var(--accent);background:#f9fafb}
+  .st-OK{color:var(--ok)} .st-LOW{color:var(--low)} .st-OUT{color:var(--empty)} .st-EXCESS{color:var(--excess)}
+  .step button{width:56px;flex:none;font-size:22px}
+  .step input{text-align:center}
+  #save{background:var(--accent);border-color:var(--accent);color:#fff;margin-top:14px}
+  #save:disabled{opacity:.5}
+  #msg{font-weight:600;margin-top:8px;min-height:22px}
+  .err{color:var(--empty)} .good{color:var(--ok)}
+  nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid var(--line);
+    padding-bottom:env(safe-area-inset-bottom)}
+  nav button{border:0;border-radius:0;background:none;color:var(--mute);padding:14px 6px}
+  nav button.on{color:var(--ink);box-shadow:inset 0 3px 0 var(--accent)}
+  .view{display:none} .view.on{display:block}
+  .group{border-top:1px solid var(--line);padding:12px 0}
+  .group:first-child{border-top:0}
+  .group h3{margin:0 0 6px;font-size:16px;display:flex;justify-content:space-between}
+  .mini{display:inline-block;margin:2px 6px 2px 0;font-size:14px}
+  .filters button{padding:8px;font-size:14px}
+  .filters button.on{background:#101828;color:#fff}
+  #grid{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .label{border:1px dashed #999;padding:8px;width:220px;text-align:center;font-size:12px;break-inside:avoid;background:#fff}
+  .label svg{max-width:100%;height:auto}
+  .qr svg{width:100px;height:100px}
+  #setup{display:none}
+  .foot{text-align:center;font-size:13px;color:var(--mute)}
+  .foot a{color:var(--mute)}
+  @media print{
+    header,nav,.noprint,.foot,#setup{display:none!important}
+    body{background:#fff;padding:0}
+    .card{border:0;padding:0}
+  }
 </style>
 </head>
 <body>
-  <h2>Scan QR or barcode</h2>
-  <div id="reader"></div>
-  <p id="msg">Starting camera...</p>
-  <a id="back" href="#">Back without scanning</a>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<header><b>3DMania Inventory</b><span>Stock pull in and pull out</span></header>
+<main>
+  <section class="card" id="setup">
+    <h2 style="margin-top:0">Connect this device</h2>
+    <p>In your Google Sheet, click <b>Inventory &gt; Show app link for phones</b>. Open that link on this device once. After that the app remembers it.</p>
+  </section>
+
+  <div id="app">
+    <!-- SCAN -->
+    <div class="view on" id="v-scan">
+      <section class="card"><div class="row"><button id="in">PULL IN</button><button id="out">PULL OUT</button></div></section>
+      <section class="card">
+        <button id="cam" class="dark">Scan QR or barcode</button>
+        <div id="reader"></div>
+        <label for="code">Or type the SKU</label>
+        <input id="code" placeholder="SKU, then Enter" autocomplete="off" autocapitalize="characters" enterkeyhint="search">
+      </section>
+      <section class="card" id="found">
+        <h2 id="pname"></h2>
+        <div class="sub" id="pmeta"></div>
+        <div class="chips" id="chips"></div>
+        <label for="qty">Quantity</label>
+        <div class="row step"><button id="minus" aria-label="Less">&minus;</button><input id="qty" type="number" min="1" step="1" value="1" inputmode="numeric"><button id="plus" aria-label="More">+</button></div>
+        <label for="reason">Reason</label>
+        <select id="reason"></select>
+        <select id="channel" aria-label="Channel" style="margin-top:8px"><option>Lazada</option><option>TikTok Shop</option><option>Other</option></select>
+        <label for="note">Note or order number (optional)</label>
+        <input id="note">
+        <button id="save">Save</button>
+      </section>
+      <div id="msg" role="status"></div>
+    </div>
+
+    <!-- STOCK -->
+    <div class="view" id="v-stock">
+      <section class="card">
+        <div class="row filters"><button data-f="ALL" class="on">All</button><button data-f="LOW">Low</button><button data-f="EXCESS">Excess</button></div>
+        <div id="stockList" style="margin-top:6px">Loading...</div>
+      </section>
+    </div>
+
+    <!-- LABELS -->
+    <div class="view" id="v-labels">
+      <section class="card">
+        <div class="noprint">
+          <input id="filter" placeholder="Filter by name or SKU">
+          <button id="print" class="dark" style="margin-top:8px">Print labels</button>
+        </div>
+        <div id="grid"></div>
+      </section>
+    </div>
+
+    <p class="foot"><a href="#" id="forget">Disconnect this device</a></p>
+  </div>
+</main>
+<nav id="tabs">
+  <button data-v="scan" class="on">Scan</button>
+  <button data-v="stock">Stock</button>
+  <button data-v="labels">Labels</button>
+</nav>
+
+<script src="vendor/html5-qrcode.min.js"></script>
+<script src="vendor/jsbarcode.min.js"></script>
+<script src="vendor/qrcode.js"></script>
 <script>
-  const APP_URL = 'https://script.google.com/macros/s/AKfycbyj0nfSIYLH-nHCC9ptWXP1_W4aBnPY7-pO5ltPRGIXdLljI418EcDdRg4NpzHqnpBg/exec';
-  const dir = new URLSearchParams(location.search).get('dir') === 'OUT' ? 'OUT' : 'IN';
-  const msg = document.getElementById('msg');
-  document.getElementById('back').href = APP_URL + '?dir=' + dir;
-  const scanner = new Html5Qrcode('reader');
-  let done = false;
-  scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 260, height: 180 } }, code => {
-    if (done) return;
-    done = true;
-    msg.textContent = 'Found ' + code;
-    location.href = APP_URL + '?dir=' + dir + '&code=' + encodeURIComponent(code);
-  }).then(() => msg.textContent = 'Point the camera at the label.')
-    .catch(() => msg.textContent = 'Camera unavailable. Allow camera access, then reload.');
+(() => {
+  const $ = id => document.getElementById(id);
+  const REASONS = { IN: ['Stored','Return','Adjustment'], OUT: ['Sold','Damaged','Adjustment'] };
+  const STATUS_NAME = { OK: 'OK', LOW: 'Low', 'OUT OF STOCK': 'Out', EXCESS: 'Excess' };
+  const statusClass = s => 'st-' + (s === 'OUT OF STOCK' ? 'OUT' : s);
+
+  let cfg = null, direction = 'IN', current = null, requestId = newId();
+  let scanner = null, camOn = false, stockData = [], stockFilter = 'ALL', labelData = null;
+
+  // ---------- storage ----------
+  function load(){ try { return JSON.parse(localStorage.getItem('inv.cfg')); } catch (e) { return null; } }
+  function store(v){ try { v ? localStorage.setItem('inv.cfg', JSON.stringify(v)) : localStorage.removeItem('inv.cfg'); } catch (e) {} }
+  function readHash(){
+    const h = new URLSearchParams(location.hash.slice(1));
+    if (h.get('u') && h.get('t')) {
+      store({ u: h.get('u'), t: h.get('t') });
+      history.replaceState(null, '', location.pathname + location.search); // remove the token from the address bar
+    }
+  }
+
+  // ---------- helpers ----------
+  function newId(){ return Date.now().toString(36) + Math.random().toString(36).slice(2); }
+  function say(text, bad){ const m = $('msg'); m.textContent = text; m.className = bad ? 'err' : 'good'; }
+  function el(tag, cls, text){ const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  const vname = v => v.variant || 'Standard';
+
+  async function api(body){
+    let res;
+    try {
+      res = await fetch(cfg.u, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(Object.assign({ token: cfg.t }, body)) });
+    } catch (e) { throw new Error('No connection. Check your internet and try again.'); }
+    let data;
+    try { data = await res.json(); } catch (e) { throw new Error('The inventory service did not answer correctly. Check the deployment (access must be Anyone).'); }
+    if (!data.ok) throw new Error(data.error || 'Something went wrong.');
+    return data;
+  }
+
+  // ---------- mode ----------
+  function setDirection(d){
+    direction = d; requestId = newId();
+    $('in').className = d === 'IN' ? 'on' : ''; $('out').className = d === 'OUT' ? 'on' : '';
+    document.body.className = d === 'OUT' ? 'out' : '';
+    $('reason').innerHTML = '';
+    REASONS[d].forEach(r => $('reason').appendChild(el('option', '', r)));
+    $('save').textContent = d === 'IN' ? 'Save pull in' : 'Save pull out';
+    toggleChannel();
+  }
+  function toggleChannel(){ $('channel').style.display = $('reason').value === 'Sold' ? '' : 'none'; }
+
+  // ---------- result ----------
+  function showProduct(p){
+    current = p; requestId = newId();
+    $('found').style.display = 'block';
+    $('pname').textContent = p.name;
+    $('pmeta').textContent = (p.category ? p.category + ' · ' : '') + p.total + ' in stock across ' + p.variants.length + (p.variants.length === 1 ? ' color' : ' colors');
+    const box = $('chips'); box.innerHTML = '';
+    p.variants.forEach(v => {
+      const b = el('button', 'chip' + (v.sku === p.sku ? ' sel' : ''));
+      const left = el('span'); left.appendChild(el('div', '', vname(v))); left.appendChild(el('small', statusClass(v.status), STATUS_NAME[v.status] || v.status));
+      b.append(left, el('b', statusClass(v.status), String(v.onHand)));
+      b.onclick = () => { if (v.sku !== current.sku) lookup(v.sku, true); };
+      box.appendChild(b);
+    });
+    $('found').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  async function lookup(code, quiet){
+    code = String(code || '').trim();
+    if (!code) { say('Scan or type a SKU first.', true); return; }
+    if (!quiet) say('Looking up...');
+    try { const r = await api({ api: 'lookup', code }); say(''); showProduct(r.product); $('code').value = r.product.sku; }
+    catch (e) { $('found').style.display = 'none'; current = null; say(e.message, true); }
+  }
+
+  // ---------- camera ----------
+  async function startCam(){
+    if (camOn) return;
+    scanner = scanner || new Html5Qrcode('reader');
+    try {
+      await scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 250, height: 170 } }, onScan, () => {});
+      camOn = true; $('cam').textContent = 'Stop camera';
+    } catch (e) { say('Camera unavailable. Allow camera access for this site, then try again.', true); }
+  }
+  async function stopCam(){
+    if (!camOn) return;
+    try { await scanner.stop(); scanner.clear(); } catch (e) {}
+    camOn = false; $('cam').textContent = 'Scan QR or barcode';
+  }
+  async function onScan(text){
+    await stopCam();
+    if (navigator.vibrate) navigator.vibrate(60);
+    lookup(text);
+  }
+
+  // ---------- save ----------
+  async function save(){
+    if (!current) return;
+    $('save').disabled = true; say('Saving...');
+    try {
+      const r = await api({ api: 'move', code: current.sku, direction, qty: $('qty').value, reason: $('reason').value,
+        channel: $('channel').value, note: $('note').value, requestId });
+      const v = r.product.variants.find(x => x.sku === r.product.sku);
+      say('Saved. ' + r.product.name + ' (' + vname(v) + '): ' + v.onHand + ' on hand, ' + (STATUS_NAME[v.status] || v.status));
+      showProduct(r.product);
+      $('qty').value = 1; $('note').value = ''; stockData = []; requestId = newId();
+    } catch (e) { say(e.message, true); }
+    $('save').disabled = false;
+  }
+
+  // ---------- stock ----------
+  async function loadStock(){
+    $('stockList').textContent = 'Loading...';
+    try { stockData = (await api({ api: 'stock' })).products; drawStock(); }
+    catch (e) { $('stockList').textContent = e.message; }
+  }
+  function drawStock(){
+    const box = $('stockList'); box.innerHTML = '';
+    const wanted = g => stockFilter === 'ALL' ? true : g.variants.some(v => stockFilter === 'LOW' ? (v.status === 'LOW' || v.status === 'OUT OF STOCK') : v.status === 'EXCESS');
+    const list = stockData.filter(wanted);
+    if (!list.length) { box.textContent = stockFilter === 'ALL' ? 'No products yet.' : 'Nothing here.'; return; }
+    list.forEach(g => {
+      const d = el('div', 'group'); const h = el('h3'); h.append(el('span', '', g.name), el('span', '', String(g.total)));
+      d.appendChild(h);
+      g.variants.forEach(v => {
+        const m = el('span', 'mini'); m.append(vname(v) + ' ', el('b', statusClass(v.status), String(v.onHand))); d.appendChild(m);
+      });
+      box.appendChild(d);
+    });
+  }
+
+  // ---------- labels ----------
+  async function loadLabels(){
+    if (labelData) return drawLabels();
+    $('grid').textContent = 'Loading...';
+    try { labelData = (await api({ api: 'labels' })).labels; drawLabels(); } catch (e) { $('grid').textContent = e.message; }
+  }
+  function drawLabels(){
+    const q = $('filter').value.trim().toLowerCase(), grid = $('grid'); grid.innerHTML = '';
+    labelData.filter(p => !q || (p.sku + ' ' + p.name + ' ' + p.variant).toLowerCase().includes(q)).forEach(p => {
+      const box = el('div', 'label'), qr = el('div', 'qr');
+      try { const g = qrcode(0, 'M'); g.addData(p.code); g.make(); qr.innerHTML = g.createSvgTag(4, 0); } catch (e) {}
+      const bar = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      box.append(qr, bar, el('div', '', [p.sku, p.name, p.variant].filter(String).join(' | ')));
+      grid.appendChild(box);
+      try { JsBarcode(bar, p.code, { format: 'CODE128', width: 1.5, height: 40, fontSize: 12, margin: 6 }); } catch (e) { bar.remove(); }
+    });
+  }
+
+  // ---------- navigation ----------
+  function show(v){
+    document.querySelectorAll('.view').forEach(x => x.classList.toggle('on', x.id === 'v-' + v));
+    document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+    if (v !== 'scan') stopCam();
+    if (v === 'stock') loadStock();
+    if (v === 'labels') loadLabels();
+  }
+
+  // ---------- start ----------
+  readHash();
+  // Opening the app link while the app is already open (for example the installed app)
+  addEventListener('hashchange', () => { if (location.hash.includes('t=')) { readHash(); location.reload(); } });
+  cfg = load();
+  if (!cfg) { $('setup').style.display = 'block'; $('app').style.display = 'none'; $('tabs').style.display = 'none'; }
+  else {
+    $('in').onclick = () => setDirection('IN'); $('out').onclick = () => setDirection('OUT');
+    $('reason').onchange = toggleChannel;
+    $('cam').onclick = () => camOn ? stopCam() : startCam();
+    $('code').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('code').blur(); lookup($('code').value); } });
+    $('minus').onclick = () => { $('qty').value = Math.max(1, (parseInt($('qty').value, 10) || 1) - 1); requestId = newId(); };
+    $('plus').onclick = () => { $('qty').value = (parseInt($('qty').value, 10) || 0) + 1; requestId = newId(); };
+    $('qty').addEventListener('input', () => requestId = newId());
+    $('save').onclick = save;
+    $('filter').addEventListener('input', () => labelData && drawLabels());
+    $('print').onclick = () => window.print();
+    document.querySelectorAll('.filters button').forEach(b => b.onclick = () => {
+      stockFilter = b.dataset.f;
+      document.querySelectorAll('.filters button').forEach(x => x.classList.toggle('on', x === b));
+      drawStock();
+    });
+    document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => show(b.dataset.v));
+    $('forget').onclick = e => { e.preventDefault(); if (confirm('Disconnect this device?')) { store(null); location.reload(); } };
+    setDirection('IN');
+  }
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
 </script>
 </body>
 </html>
