@@ -30,7 +30,7 @@
   #in.on{background:var(--in);border-color:var(--in);color:#fff}
   #out.on{background:var(--out);border-color:var(--out);color:#fff}
   #reader{margin-top:10px;border-radius:10px;overflow:hidden}
-  #reader:empty{margin:0}
+  #reader:empty{display:none}
   #found{display:none}
   #found h2{margin:0;font-size:20px}
   .sub{color:var(--mute);font-size:14px;margin:2px 0 10px}
@@ -57,18 +57,19 @@
   .mini{display:inline-block;margin:2px 6px 2px 0;font-size:14px}
   .filters button{padding:8px;font-size:14px}
   .filters button.on{background:#101828;color:#fff}
-  #grid{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-  .label{border:1px dashed #999;padding:8px;width:220px;text-align:center;font-size:12px;break-inside:avoid;background:#fff}
-  .label svg{max-width:100%;height:auto}
-  .qr svg{width:100px;height:100px}
+#grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+    .label{border:1px dashed #999;padding:8px;box-sizing:border-box;text-align:center;font-size:12px;break-inside:avoid;background:#fff}
+    .label svg{max-width:100%;height:auto}
+    .qr{display:flex;justify-content:center}
+    .qr svg{width:90px;height:90px}
   #setup{display:none}
-  .foot{text-align:center;font-size:13px;color:var(--mute)}
-  .foot a{color:var(--mute)}
-  @media print{
-    header,nav,.noprint,.foot,#setup{display:none!important}
-    body{background:#fff;padding:0}
-    .card{border:0;padding:0}
-  }
+    .foot{text-align:center;font-size:13px;color:var(--mute)}
+    .foot a{color:var(--mute)}
+@media print{
+  header,nav,.noprint,.foot,#setup{display:none!important}
+  body{background:#fff;padding:0}
+  .card{border:0;padding:0}
+  #grid{gap:4px}
 </style>
 </head>
 <body>
