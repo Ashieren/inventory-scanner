@@ -214,13 +214,27 @@
   }
 
   // ---------- camera ----------
+  let starting = false;
+  function camHelp(e){
+    const n = String(e && (e.name || e.message) || e || '');
+    if (/NotAllowed|Permission|denied/i.test(n)) return 'Camera is blocked. Tap the lock icon in the address bar, choose Permissions, set Camera to Allow, then reload.';
+    if (/NotFound|device not found/i.test(n)) return 'No camera was found on this device.';
+    if (/NotReadable|in use|Could not start|Track/i.test(n)) return 'The camera is busy. Close other apps that use it (video calls, screen recorders), then try again.';
+    return 'The camera could not start (' + n.slice(0, 80) + ').';
+  }
   async function startCam(){
-    if (camOn) return;
+    if (camOn || starting) return;
+    starting = true; $('cam').disabled = true; say('');
     scanner = scanner || new Html5Qrcode('reader');
     try {
       await scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 250, height: 170 } }, onScan, () => {});
       camOn = true; $('cam').textContent = 'Stop camera';
-    } catch (e) { say('Camera unavailable. Allow camera access for this site, then try again.', true); }
+    } catch (e) {
+      camOn = false; $('cam').textContent = 'Scan QR or barcode';
+      try { scanner.clear(); } catch (x) {}
+      say(camHelp(e), true);
+    }
+    starting = false; $('cam').disabled = false;
   }
   async function stopCam(){
     if (!camOn) return;
